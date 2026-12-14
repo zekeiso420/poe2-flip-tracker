@@ -459,6 +459,24 @@ function invView() {
     inventories, so enter your currency here. The fastest way: hover a stack in game, press <b>Ctrl+C</b>, and paste below
     (you can paste several copied items at once). Once anything is entered, every loop is planned in whole items from
     what you hold, and the Loops tab can filter to trades you can make now. This is saved in this browser only.</p>
+    <section class="card" id="scan">
+      <h3>Import a stash screenshot</h3>
+      <p>Capture the entire square currency panel, edge to edge, including both bottom rows and excluding the tabs above it, with <b>Win + Shift + S</b>, then press <b>Ctrl + V</b> here or choose an image. Keep the white stack numbers visible. Processing stays in this browser.</p>
+      <input type="file" accept="image/*" id="shot" aria-label="Stash screenshot">
+      <p id="scanStatus" role="status"></p>
+      <div id="review" hidden>
+        <p>Check each suggested count. Click a missed slot to add it. Corrections to fixed slots are remembered. Name the flexible bottom slots manually or leave them blank.</p>
+        <div class="grid2">
+          <div><canvas id="preview" style="max-width:100%;cursor:crosshair" aria-label="Stash preview"></canvas></div>
+          <div><div id="matches" style="max-height:480px;overflow:auto"></div>
+            <p>Named stacks of the same currency are summed. Other balances stay unchanged.</p>
+            <button class="btn" id="applyScan">Set reviewed totals</button>
+            <button class="btn ghost" id="cancelScan">Cancel</button>
+            <p role="status" id="scanError"></p>
+          </div>
+        </div>
+      </div>
+    </section>
     <div class="grid2">
       <div>
         <h3>Paste or type</h3>
@@ -482,6 +500,7 @@ function invView() {
           : '<div class="empty">Nothing entered yet.</div>'}
       </div>
     </div>`;
+  setupScan();
   const save = (o, replace) => { const inv2 = replace ? Object.assign(get('inv', {}), o) : get('inv', {});
     if (!replace) for (const [k, q] of Object.entries(o)) inv2[k] = (inv2[k] || 0) + q;
     for (const k in inv2) if (!(inv2[k] > 0)) delete inv2[k]; put('inv', inv2); render(); };
@@ -538,6 +557,7 @@ $('#quick').onsubmit = event => {
   amount.focus();
 };
 
+/*__SCAN__*/
 // ---------- render ----------
 function render(keepFocus) {
   const active = keepFocus && document.activeElement && document.activeElement.id;

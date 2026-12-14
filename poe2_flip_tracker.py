@@ -510,6 +510,7 @@ def post_discord(webhook: str, r: dict, top: int = 5) -> None:
 
 def write_html(r: dict, path: Path) -> None:
     tpl = (Path(__file__).with_name("dashboard_template.html")).read_text(encoding="utf-8")
+    tpl = tpl.replace("/*__SCAN__*/", Path(__file__).with_name("scan.js").read_text(encoding="utf-8"))
     data = json.dumps(r).replace("</", "<\\/")
     path.write_text(tpl.replace("/*__DATA__*/null", data), encoding="utf-8")
 
