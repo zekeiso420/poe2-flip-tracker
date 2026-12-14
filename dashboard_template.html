@@ -66,6 +66,11 @@
   .card.open .detail { display: block; }
   .leg { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); }
   .leg .n { color: var(--gold); font-weight: 600; }
+  .order {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:4px 0 6px}
+  .order span {background:var(--bg);padding:6px;border-radius:5px;overflow-wrap:anywhere}
+  .order strong {display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#c2cc75}
+  .order span:last-child strong {color:#e6b671}
+  .order b {font-size:13px;text-align:center;color:var(--text)}
   .leg small { color: var(--muted); display: block; }
   .btn { background: #2a2217; border: 1px solid var(--gold-dim); color: #f0d08f; border-radius: 6px; padding: 6px 12px;
     font: inherit; font-size: 13px; cursor: pointer; }
@@ -211,10 +216,19 @@ function bestWithInventory(l, inv) {
 const ALL_LOOPS = DATA.loops.concat(DATA.lowball);
 ALL_LOOPS.forEach(l => { l._min = undefined; });
 const minOf = l => (l._min === undefined ? (l._min = minBatch(l)) : l._min);
+function exchangeRatio(want,have){
+  const rate=want/have;
+  const show=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4,useGrouping:false});
+  return rate>=1 ? show(rate)+' : 1' : '1 : '+show(1/rate);
+}
+function exchangeRow(to,from,want,have,exact){
+  const side=(label,name,q)=>`<span><strong>${label}</strong>${exact ? fint(q)+' ' : ''}${esc(name)}</span>`;
+  return `<div class="order">${side('I Want',to,want)}<b class="num">${exchangeRatio(want,have)}</b>${side('I Have',from,have)}</div>`;
+}
 function planHtml(r, title) {
   if (!r) return '';
   const lines = r.steps.map((s, j) => `<div class="leg"><span class="n">${j + 1}</span><div>
-    Give <b class="num">${fint(s.give)}</b> ${esc(s.from)} → get <b class="num">${fint(s.recv)}</b> ${esc(s.to)}
+    ${exchangeRow(s.to,s.from,s.recv,s.give,true)}
     <small>${s.share > 0.25 ? `<span class="neg">That's ${Math.round(s.share * 100)}% of an hour's volume, so expect it to fill slowly or move the price.</span>`
       : `${s.share < 0.001 ? '<0.1' : (s.share * 100).toFixed(1)}% of an hour's volume`}</small></div></div>`).join('');
   const left = Object.entries(r.left).map(([k, q]) => `${fint(q)} ${esc(k)}`).join(', ');
@@ -250,7 +264,7 @@ function loopCard(l, i, hot) {
   const chips = [...l.path, l.path[0]].map((p, j) =>
     (j ? '<span class="arrow">→</span>' : '') + `<span class="chip ${HUBS.has(p) ? 'hub' : ''}">${esc(p)}</span>`).join('');
   const legs = l.legs.map((g, j) => `<div class="leg"><span class="n">${j + 1}</span><div>
-      <div>${esc(g.text)} <span class="tag">at average traded price</span></div>
+      <small>Average traded ratio</small>${exchangeRow(g.to,g.from,g.rate,1,false)}
       <small>Usual hourly range: ${esc(g.band || 'n/a')} · about ${esc(g.flow)} traded per hour</small></div></div>`).join('');
   const kept = 100 * (1 + l.margin);
   const mb = minOf(l), mine = l._mine;
@@ -355,10 +369,10 @@ function logView() {
     how much of each currency you gained or spent and values everything at current prices, so you can see which loops
     really pay off once real fills are counted. The log is saved in this browser only, so export it to back it up or move it.</p>
     <div class="log-form">
-      <label>I gave (qty)<input id="lgq" type="number" step="any" min="0"></label>
-      <label>Of<input id="lg" list="items" placeholder="Exalted Orb"></label>
-      <label>I got (qty)<input id="ltq" type="number" step="any" min="0"></label>
+      <label>I Want (received)<input id="ltq" type="number" step="any" min="0"></label>
       <label>Of<input id="lt" list="items" placeholder="Orb of Chance"></label>
+      <label>I Have (paid)<input id="lgq" type="number" step="any" min="0"></label>
+      <label>Of<input id="lg" list="items" placeholder="Exalted Orb"></label>
       <label style="grid-column: span 2">Strategy / loop<input id="ls" value="${esc(pre.strategy || '')}" placeholder="e.g. Exalted Orb → Orb of Chance → Divine Orb"></label>
       <label style="flex-direction:row;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
         <input id="linv" type="checkbox" ${get('linv', true) ? 'checked' : ''} style="width:auto"> Update My currency</label>
@@ -375,10 +389,10 @@ function logView() {
         spread you paid or gained against current prices. * means some items have no current price.</p>` : '<div class="empty">—</div>'}</div>
     </div>
     <h3>Trades</h3>
-    ${log.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th>When</th><th class="r">Gave</th><th class="r">Got</th><th class="r">Rate</th><th>Strategy</th><th></th></tr></thead><tbody>
+    ${log.length ? `<div class="card" style="overflow-x:auto"><table><thead><tr><th>When</th><th class="r">I Want (received)</th><th class="r">I Have (paid)</th><th class="r">Want / Have</th><th>Strategy</th><th></th></tr></thead><tbody>
       ${log.slice().reverse().map(t => `<tr><td class="tag">${esc(when(t.at))}</td>
-        <td class="r num">${fmt(t.giveQty)} ${esc(t.give)}</td><td class="r num">${fmt(t.getQty)} ${esc(t.get)}</td>
-        <td class="r num tag">${t.getQty / t.giveQty >= 1 ? `1 : ${fmt(t.getQty / t.giveQty)}` : `${fmt(t.giveQty / t.getQty)} : 1`}</td>
+        <td class="r num">${fmt(t.getQty)} ${esc(t.get)}</td><td class="r num">${fmt(t.giveQty)} ${esc(t.give)}</td>
+        <td class="r num tag">${exchangeRatio(t.getQty,t.giveQty)}</td>
         <td class="tag">${esc(t.strategy || '')}</td><td><button class="x" data-del="${esc(t.id)}" title="Delete">×</button></td></tr>`).join('')}
       </tbody></table></div>` : ''}
     <div style="display:flex; gap:8px; margin-top:12px">
