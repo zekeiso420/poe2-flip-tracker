@@ -1,0 +1,33 @@
+name: Refresh tracker
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publish:
+    environment: github-pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Generate dashboard
+        env:
+          CONTACT: ${{ secrets.POE_CONTACT }}
+          LEAGUE: ${{ vars.POE_LEAGUE }}
+        run: |
+          args=(--contact "$CONTACT" --quiet)
+          if [[ -n "$LEAGUE" ]]; then args+=(--league "$LEAGUE"); fi
+          python3 poe2_flip_tracker.py "${args[@]}"
+          mkdir public
+          cp out/dashboard.html public/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
